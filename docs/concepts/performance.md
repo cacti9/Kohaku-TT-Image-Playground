@@ -8,6 +8,15 @@ tags:
 
 # Performance
 
+> Modified from Kohaku-TT baseline `3662613aab747074292757f5f4095d7b1ad8ae09`:
+> inherited measurement context distinguished from Playground validation. See
+> [third-party notices](../../THIRD_PARTY_NOTICES.md).
+
+The measurements and tuning narrative here are inherited upstream observations,
+not rerun playground benchmarks. Historical bfp8 MOSS settings do not apply to
+the fork's BF16-only DiT path. See the [playground guide](../playground-install.md)
+for current setup and verification limits.
+
 How Kohaku-TT measures and fixes performance, measurements on the MOSS-Image pipeline,
 and the optimizations they led to. TT-NN behaviour behind several of them is in
 [TT-NN known issues](../reference/ttnn-known-issues.md). Numbers are from one Blackhole P150A.

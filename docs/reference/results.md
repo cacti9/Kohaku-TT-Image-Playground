@@ -9,6 +9,15 @@ tags:
 
 # Result zoo
 
+> Modified from Kohaku-TT baseline `3662613aab747074292757f5f4095d7b1ad8ae09`:
+> inherited result context distinguished from Playground validation. See
+> [third-party notices](../../THIRD_PARTY_NOTICES.md).
+
+This page retains historical upstream results. References to the “current build”
+and “now” below refer to upstream's measurement context, not this playground
+candidate. In particular, bfp8 MOSS rows are not a supported fork configuration.
+See the [playground guide](../playground-install.md) for current verification limits.
+
 What runs, how fast, how accurate, and what does not: every model tried on release
 0.1.0, with the same run on tt-xla where it runs; headline rows re-measured on the
 current build come first, and "now" in an older row gives its current figure. Curated comparisons and kernel-level

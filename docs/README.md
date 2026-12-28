@@ -8,6 +8,14 @@ tags:
 
 # Kohaku-TT Documentation
 
+> Modified from Kohaku-TT baseline `3662613aab747074292757f5f4095d7b1ad8ae09`:
+> Playground install links added. See [third-party notices](../THIRD_PARTY_NOTICES.md).
+
+For this fork's image playground, use the [playground install guide](playground-install.md)
+and [ComfyUI bridge guide](../comfyui/README.md). The backend concepts and measurements
+below are inherited upstream background, not fork performance results. Mesh examples
+do not describe the playground's independent local-card routing.
+
 Kohaku-TT makes a Tenstorrent Blackhole card a native PyTorch device: `tt` is a
 `torch.device` like `cuda`. Every aten op a model calls runs as a TT-NN op, a composite
 of TT-NN ops, or one of Kohaku-TT's own Metalium programs; eager ops queue on an

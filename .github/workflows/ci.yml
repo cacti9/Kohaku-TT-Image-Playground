@@ -1,3 +1,6 @@
+# MODIFIED from KohakuBlueleaf/Kohaku-TT baseline 3662613aab747074292757f5f4095d7b1ad8ae09.
+# Candidate changes: retain upstream CPU profile; add Playground CPU/JS checks and lint scope.
+# Apache-2.0; see LICENSE and THIRD_PARTY_NOTICES.md. No publication job is added.
 name: ci
 
 on:
@@ -14,18 +17,61 @@ jobs:
         with:
           python-version: "3.13"
 
+      # Preserve the upstream minimal CPU dependency profile. Optional HF/native
+      # integrations are not verified here; Playground dependencies belong below.
       - name: Install
-        run: pip install torch --index-url https://download.pytorch.org/whl/cpu && pip install black ruff pytest clang-format numpy
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install black ruff pytest clang-format numpy
 
       - name: Python format and lint
         run: |
-          black --check src tests examples
-          ruff check src tests examples
+          black --check src tests examples comfyui
+          ruff check src tests examples comfyui
 
       - name: C/C++ format
         run: |
           files=$(find src -name '*.cpp' -o -name '*.hpp' -o -name '*.h')
           [ -z "$files" ] || clang-format --dry-run -Werror $files
 
-      - name: CPU tests
-        run: python -m pytest -q tests
+      # Run the entire original tests tree. Only the added MOSS test family is
+      # assigned to the fully provisioned Playground job; no upstream tests move.
+      - name: Upstream CPU tests
+        env:
+          KTT_HW: "0"
+          TT_VISIBLE_DEVICES: ""
+          CUDA_VISIBLE_DEVICES: ""
+        run: python -m pytest -q tests --ignore-glob='tests/core/test_moss*.py'
+
+  playground:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # No hardware runtime, full ComfyUI installation or checkpoint downloads.
+      - name: Install Playground dependencies
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install pytest pytest-subtests numpy safetensors Pillow transformers aiohttp
+
+      # Include every fork-specific test, with no -k/marker/node exclusions.
+      # HTTP fixtures use ephemeral loopback ports and synthetic CPU workers;
+      # picker tests invoke the provisioned Node runtime.
+      - name: Playground CPU and JavaScript tests
+        env:
+          KTT_HW: "0"
+          TT_VISIBLE_DEVICES: ""
+          CUDA_VISIBLE_DEVICES: ""
+          HF_HUB_OFFLINE: "1"
+          TRANSFORMERS_OFFLINE: "1"
+        run: |
+          node --version
+          python -m pytest -q tests/core/test_moss*.py comfyui/tests

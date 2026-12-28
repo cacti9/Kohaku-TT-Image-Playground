@@ -6,7 +6,16 @@ tags:
   - install
 ---
 
-# Install
+# Install (upstream backend)
+
+> Modified from Kohaku-TT baseline `3662613aab747074292757f5f4095d7b1ad8ae09`:
+> Playground links and backend build/compatibility caveats added. See
+> [third-party notices](../THIRD_PARTY_NOTICES.md).
+
+For the fork's MOSS server and ComfyUI bridge, use the
+[playground install guide](playground-install.md). This page retains upstream
+backend packaging/build background, not a freshly verified fork version matrix.
+An upstream wheel does not include this checkout's playground additions.
 
 A Tenstorrent Blackhole card (developed on P150A) with its kernel driver and firmware is
 needed either way.
@@ -49,8 +58,12 @@ ninja -C build/native                     # src/kohakutt_native/_ktt_native.so
 ktt doctor
 ```
 
-The native layer builds against the tt-metal tree it is pointed at: CMake reads TT-NN's
-include directories and defines from that tree's own build, so the two always match.
+The native layer builds against the tt-metal tree it is pointed at: CMake extracts
+TT-NN include directories and defines from that tree's Ninja build. The helper
+requires a matching `clang++` unity-source compile command; a GCC-only tree cannot
+supply it merely by setting `CXX` for the extension. Build compatibility still needs
+verification; matching extracted flags is not a guarantee of runtime compatibility.
+See the [fork source-build notes and packaging scripts](playground-install.md#b-build-the-backend-from-source).
 
 The first run of a kernel compiles it; when the RISC-V compiler warns, an unpatched
 tt-metal writes the compile command and the warnings straight to the terminal, whatever

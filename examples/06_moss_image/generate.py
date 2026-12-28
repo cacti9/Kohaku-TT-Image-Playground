@@ -1,3 +1,7 @@
+# MODIFIED from KohakuBlueleaf/Kohaku-TT
+# baseline 3662613aab747074292757f5f4095d7b1ad8ae09.
+# Candidate changes: BF16/checkpoint selection, CFG-one skip and SnapRef sampling.
+# Apache-2.0; see LICENSE and THIRD_PARTY_NOTICES.md for provenance and release gates.
 """MOSS-Image text-to-image on tt: Qwen3.5 text encoder -> DiT flow sampler (CFG) ->
 FLUX.2 VAE decoder. Each model loads once: the text encoder encodes every prompt in one
 batch and is freed, then the DiT and the VAE load; each prompt's (cfg, seed) images
@@ -90,9 +94,13 @@ def stage(name, start, device):
     return elapsed
 
 
-def sample(dit, positive, negative, size, jobs, steps, trunk, device):
+def sample(dit, positive, negative, size, jobs, steps, trunk, device, snapref=None):
     """Final latents [n, 128, H/16, W/16] of the (cfg, seed) `jobs` of one prompt,
-    sampled as one batch: Euler on the flow velocity with per-row CFG."""
+    sampled as one batch: Euler on the flow velocity with per-row CFG.
+
+    ``snapref`` is the request-scoped context returned by ``dit.prepare_snapref``;
+    when absent or inactive, the original compiled/uncompiled trunk path is used.
+    """
     width, height = size
     rows, cols = height // 16, width // 16
     noise = [
@@ -103,23 +111,50 @@ def sample(dit, positive, negative, size, jobs, steps, trunk, device):
     n = x.shape[0]
     scale = torch.tensor([cfg for cfg, _ in jobs]).view(n, 1, 1, 1).to(device)
     pos = positive.expand(n, -1, -1)
-    neg = negative.expand(n, -1, -1)
+    use_negative = any(cfg != 1.0 for cfg, _ in jobs)
     rope_pos = dit.rope_for(rows, cols, positive.shape[1], device)
-    rope_neg = dit.rope_for(rows, cols, negative.shape[1], device)
+    if use_negative:
+        neg = negative.expand(n, -1, -1)
+        rope_neg = dit.rope_for(rows, cols, negative.shape[1], device)
     schedule = sigmas(steps)
     start = time.perf_counter()
     with torch.no_grad():
         # The text tokens do not depend on the step: refined once.
         pos = dit.embed_text(pos, rope_pos, rows * cols)
-        neg = dit.embed_text(neg, rope_neg, rows * cols)
+        if use_negative:
+            neg = dit.embed_text(neg, rope_neg, rows * cols)
         for index, (sigma, nxt) in enumerate(zip(schedule[:-1], schedule[1:])):
             if index == 1:
                 stage(f"  first step ({n} rows)", start, device)
                 start = time.perf_counter()
             mod, head = dit.conditioning(sigma * 1000, device)
-            cond = trunk(x, pos, rope_pos, mod, head)
-            uncond = trunk(x, neg, rope_neg, mod, head)
-            x = x + (nxt - sigma) * (uncond + scale * (cond - uncond))
+            if snapref is None or not snapref.active:
+                cond = trunk(x, pos, rope_pos, mod, head)
+            else:
+                # SnapRef's positive stream always reads at full strength; fidelity
+                # scales the negative stream by (1 - fidelity). Keep the stock trunk
+                # for a zero-share branch, and bypass torch.compile only for the
+                # request-scoped Python read context.
+                cond = dit.joint(
+                    x, pos, rope_pos, mod, head, snapref=snapref, read_scale=1.0
+                )
+            if use_negative:
+                if snapref is None or not snapref.active or snapref.uncond_scale == 0.0:
+                    uncond = trunk(x, neg, rope_neg, mod, head)
+                else:
+                    uncond = dit.joint(
+                        x,
+                        neg,
+                        rope_neg,
+                        mod,
+                        head,
+                        snapref=snapref,
+                        read_scale=snapref.uncond_scale,
+                    )
+                velocity = uncond + scale * (cond - uncond)
+            else:
+                velocity = cond
+            x = x + (nxt - sigma) * velocity
     stage(f"  remaining {len(schedule) - 2} steps ({n} rows)", start, device)
     return x
 
@@ -144,7 +179,15 @@ def main():
     parser.add_argument("--cfgs", type=float, nargs="+", default=[3.0])
     parser.add_argument("--seeds", type=int, nargs="+", default=[0])
     parser.add_argument("--batch", type=int, default=0, help="max rows per DiT batch")
-    parser.add_argument("--weights", choices=("bfp8", "bf16"), default="bfp8")
+    parser.add_argument("--weights", choices=("bf16",), default="bf16")
+    parser.add_argument(
+        "--checkpoint",
+        help=(
+            "DiT weights: one .safetensors or a dir of them, overriding --model's "
+            "transformer/ (a ComfyUI-style single file works); text encoder, VAE and "
+            "tokenizer still come from --model"
+        ),
+    )
     parser.add_argument("--fidelity", choices=kohakutt.core.numerics.FIDELITIES)
     parser.add_argument("--approx", action="store_true", help="SFPU approximations")
     parser.add_argument("--attention", choices=kohakutt.core.numerics.ATTENTION)
@@ -158,8 +201,10 @@ def main():
     parser.add_argument("--shard", default="0/1", help="i/n: this run's share of jobs")
     parser.add_argument(
         "--text-cache",
-        help="text states file: read when it holds every prompt, else written after "
-        "encoding",
+        help=(
+            "text states file: read when it holds every prompt, else written after "
+            "encoding"
+        ),
     )
     parser.add_argument(
         "--compile", action="store_true", help="DiT trunk via torch.compile"
@@ -168,6 +213,8 @@ def main():
     parser.add_argument("--out-dir", default="moss", help="sweep output dir")
     args = parser.parse_args()
     root = Path(args.model)
+    if args.checkpoint and not Path(args.checkpoint).exists():
+        parser.error(f"--checkpoint: no such file or dir: {args.checkpoint}")
     dev = kohakutt.device(args.chip)
     default = (args.width or args.size, args.height or args.size)
     negative_text = args.negative
@@ -233,7 +280,7 @@ def main():
         embedded = dict(zip(names, embedded, strict=True))
 
         start = time.perf_counter()
-        dit = load_dit(root / "transformer", dev)
+        dit = load_dit(root / "transformer", dev, checkpoint=args.checkpoint)
         kohakutt.block_float_linears(dit, fmt)
         vae = load_vae(root / "vae", dev)
         stage("DiT and VAE load", start, dev)
@@ -269,6 +316,7 @@ def main():
                         "seed": seed,
                         "steps": args.steps,
                         "weights": args.weights,
+                        "checkpoint": str(args.checkpoint) if args.checkpoint else None,
                         "numerics": str(kohakutt.current_numerics()),
                         "batch_rows": len(rows),
                         "batch_sample_s": sampled,

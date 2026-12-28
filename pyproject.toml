@@ -1,3 +1,6 @@
+# MODIFIED from KohakuBlueleaf/Kohaku-TT baseline 3662613aab747074292757f5f4095d7b1ad8ae09.
+# Candidate change: optional MOSS dependencies; upstream Apache-2.0 license retained.
+# See THIRD_PARTY_NOTICES.md for provenance and release gates.
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
@@ -14,6 +17,7 @@ dependencies = ["torch>=2.11", "numpy", "tt-smi"]
 [project.optional-dependencies]
 dev = ["pytest", "ruff", "black", "blacken-docs", "clang-format"]
 tinygrad = ["tinygrad>=0.14,<0.15"]
+moss = ["safetensors", "Pillow", "transformers"]
 
 [project.scripts]
 ktt = "kohakutt.cli:main"

@@ -8,6 +8,15 @@ tags:
 
 # Measured results
 
+> Modified from Kohaku-TT baseline `3662613aab747074292757f5f4095d7b1ad8ae09`:
+> inherited measurement context distinguished from Playground validation. See
+> [third-party notices](../../THIRD_PARTY_NOTICES.md).
+
+These are inherited upstream measurements, not current playground benchmarks.
+The MOSS `bfp8` configuration below is historical; the fork's DiT path accepts
+BF16 only. Use the [playground guide](../playground-install.md) for current setup
+and verification limits.
+
 One Blackhole P150A, bf16 unless named. How these are measured, and more per-op numbers:
 [performance](../concepts/performance.md); per-kernel numbers are on each
 [kernel page](kernels/README.md); two-card numbers are in [mesh](../concepts/mesh.md#measured).

@@ -1,0 +1,140 @@
+{
+  "last_node_id": 3,
+  "last_link_id": 1,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "KohakuTTGenerate",
+      "pos": [
+        480,
+        80
+      ],
+      "size": [
+        480,
+        760
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "snapref",
+          "type": "KOHAKU_TT_SNAPREF",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "links": null,
+          "slot_index": 1
+        },
+        {
+          "name": "seeds",
+          "type": "STRING",
+          "links": null,
+          "slot_index": 2
+        },
+        {
+          "name": "run info",
+          "type": "STRING",
+          "links": null,
+          "slot_index": 3
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "KohakuTTGenerate"
+      },
+      "widgets_values": [
+        "http://127.0.0.1:8003",
+        "a small observatory above a sea of clouds, soft morning light",
+        1024,
+        1024,
+        28,
+        3.0,
+        0,
+        "fixed",
+        1,
+        "",
+        900,
+        "",
+        "auto",
+        ""
+      ],
+      "title": "MOSS Render"
+    },
+    {
+      "id": 2,
+      "type": "PreviewImage",
+      "pos": [
+        1020,
+        80
+      ],
+      "size": [
+        420,
+        460
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 1
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 3,
+      "type": "Note",
+      "pos": [
+        30,
+        80
+      ],
+      "size": [
+        390,
+        400
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "widgets_values": [
+        "BASIC GENERATION\nUses the server startup checkpoint (blank), no LoRA or SnapRef. Configure your local server first, edit the prompt, then queue. IMAGE is already decoded; Preview Image uses temporary previews, not output-directory saves."
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}
